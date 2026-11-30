@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 고객사 광고 성과 일일 보고: 진행 중인 메타·구글 캠페인별 어제·최근 7일 숫자를 담당 직원 이름으로 고객사 슬랙 채널에 올린다.
- * 메타와 구글은 각각 따로 한 메시지로 올린다.
+ * 메타와 구글은 한 메시지에 담고 사이에 구분선을 넣는다.
  * 매일 12:00 에 워커가 실행한다 (agents/schedules.json). 비포레스트는 메타광고AI 의 일일 점검이 같은 형식으로 보고하므로 여기서는 뺀다.
  *   node scripts/client-ad-report.mjs                     대상 고객사 전부, 슬랙에 올림
  *   node scripts/client-ad-report.mjs --project 짐컴퍼니    한 곳만
@@ -114,19 +114,25 @@ for (const p of projects ?? []) {
   ].filter(Boolean);
   if (!jobs.length) { if (ONLY) console.log(`${p.name}: 광고 계정 미연결`); continue; }
   if (!i.slack_channel_id) { console.log(`${p.name}: 슬랙 채널 미연결, 건너뜀`); continue; }
+  // 메타·구글을 한 메시지로 올리고, 매체 사이에 구분선을 넣는다
+  const parts = [];
   for (const [label, fn] of jobs) {
     try {
       const blocks = await fn(i);
       if (!blocks.length) { console.log(`${p.name}: ${label} 보고할 진행 중 캠페인 없음`); continue; }
-      const text = `${day} ${label} 광고 성과에요. (캠페인별 어제 · 최근 7일)\n\n${blocks.join("\n\n")}`;
-      console.log(`\n[${p.name}]\n${text}`);
-      if (DRY) continue;
-      // 담당 직원 계정으로 그대로 게시 (직원이 말을 덧붙이지 않는다)
-      const r = await fetch(`${SITE}/api/agent/notify`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${process.env.LEAD_WEBHOOK_SECRET}` }, body: JSON.stringify({ project: p.name, text, mode: "raw", source: "광고 성과 일일 보고" }), signal: AbortSignal.timeout(30000) });
-      const j = await r.json().catch(() => ({}));
-      if (!j.ok) throw new Error(`슬랙 게시 실패: ${j.error ?? r.status}`);
-      sent++;
+      parts.push(`${day} ${label} 광고 성과에요. (캠페인별 어제 · 최근 7일)\n\n${blocks.join("\n\n")}`);
     } catch (e) { console.log(`${p.name}: ${label} 실패: ${e.message}`); process.exitCode = 1; }
   }
+  if (!parts.length) continue;
+  const text = parts.join("\n\n--------------------\n\n");
+  console.log(`\n[${p.name}]\n${text}`);
+  if (DRY) continue;
+  try {
+    // 담당 직원 계정으로 그대로 게시 (직원이 말을 덧붙이지 않는다)
+    const r = await fetch(`${SITE}/api/agent/notify`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${process.env.LEAD_WEBHOOK_SECRET}` }, body: JSON.stringify({ project: p.name, text, mode: "raw", source: "광고 성과 일일 보고" }), signal: AbortSignal.timeout(30000) });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) throw new Error(`슬랙 게시 실패: ${j.error ?? r.status}`);
+    sent++;
+  } catch (e) { console.log(`${p.name}: 실패: ${e.message}`); process.exitCode = 1; }
 }
 console.log(`\n완료: ${DRY ? "미게시(dry)" : `${sent}건 게시`}`);
