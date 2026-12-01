@@ -54,6 +54,23 @@ const PARTNERS = [
   { src: "/lp-partners/5.webp", alt: "B:forest" }, { src: "/lp-partners/6.webp", alt: "빌리언 캠퍼스" }, { src: "/lp-partners/7.webp", alt: "BOOTSTRAPPER" }, { src: "/lp-partners/8.webp", alt: "디지털 노마드" },
   { src: "/lp-partners/9.webp", alt: "RUNMOA" }, { src: "/lp-partners/10.webp", alt: "funnelmoa" }, { src: "/lp-partners/11.webp", alt: "Cosmosfarm" },
 ];
+/* 창업·가맹 모집 업종 특화 판(/db/startup). 성과·후기 등 증빙은 공통 판과 같은 실제 자료만 쓰고, 문구만 업종에 맞춘다 */
+const PAINS_STARTUP = [
+  <>가맹·창업 문의를 늘리고 싶은데, <b>믿고 맡길 팀이 마땅치 않아요.</b></>,
+  <>DB는 들어오는데, 전화해 보면 <b>창업 의사가 없는 허수가 많아요.</b></>,
+  <>광고비는 계속 쓰는데, <b>상담·설명회 예약으로 이어지지 않아요.</b></>,
+  <>모집 규모를 키우고 싶은데, 지금 DB 단가로는 <b>확신이 안 서요.</b></>,
+];
+const STEPS_STARTUP = [
+  { t: "창업 아이템 분석 & DB 마케팅 전략 수립", items: ["창업 아이템 USP 및 경쟁 브랜드 분석", "예비 창업자 타겟 / 광고 매체 / 랜딩페이지 등 DB 수집 컨디션 전반 점검", "가맹·창업 모집 목표에 맞춘 광고 전략 설계"] },
+  { t: "광고 콘텐츠 제작 & 집행", items: ["창업 상담 신청을 유도하는 이미지 / 영상 소재 기획 및 제작", "효율 저하 시 즉시 신규 소재 투입, 소재 반복 테스트", "Meta / Google 등 주요 매체 광고 집행"] },
+  { t: "성과 분석 & 최적화", items: ["광고별 DB 단가 및 수량 분석", "신청 폼 문항으로 창업 의사가 낮은 DB 선별", "CRM 자동화 및 영업 데이터 연동", "상담 연결 결과에 따른 타겟 / 소재 / 예산 최적화"] },
+];
+const COPY = {
+  base: { hero1: "성과 내는 기업엔 공통점이 있습니다.", term: "DB 마케팅", why: "DB 업종에 특화된 퍼포먼스 마케팅", team: "우리 회사의 DB 마케팅팀." },
+  startup: { hero1: "창업 문의가 끊이지 않는 브랜드엔 공통점이 있습니다.", term: "창업 DB 마케팅", why: "창업·가맹 모집 업종에 특화된 DB 마케팅", team: "우리 브랜드의 창업 DB 마케팅팀." },
+};
+type Variant = keyof typeof COPY;
 const BUDGETS = ["아직 집행하지 않음", "500만원 미만", "500만~1,000만원", "1,000만~3,000만원", "3,000만원 이상"];
 
 function useInView<T extends HTMLElement>(threshold = 0.25) {
@@ -117,7 +134,7 @@ function CreativeStrip() {
   );
 }
 
-function FloatingCta() {
+function FloatingCta({ term }: { term: string }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const onScroll = () => {
@@ -129,7 +146,7 @@ function FloatingCta() {
   }, []);
   return (
     <div className={`fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-6 pointer-events-none transition-all duration-300 ${show ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}`} style={{ background: "linear-gradient(to top, rgba(16,16,16,0.95), rgba(16,16,16,0))" }} aria-hidden={!show}>
-      <a href="#form" tabIndex={show ? 0 : -1} className="pointer-events-auto group inline-flex items-center justify-center gap-2 w-full max-w-[440px] h-[52px] rounded-[10px] text-[17px] font-bold text-white shadow-[0_10px_30px_rgba(67,150,248,0.35)] transition-transform duration-200 hover:-translate-y-[1px]" style={{ background: A }}>DB 마케팅 상담하기 <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-[3px]">→</span></a>
+      <a href="#form" tabIndex={show ? 0 : -1} className="pointer-events-auto group inline-flex items-center justify-center gap-2 w-full max-w-[440px] h-[52px] rounded-[10px] text-[17px] font-bold text-white shadow-[0_10px_30px_rgba(67,150,248,0.35)] transition-transform duration-200 hover:-translate-y-[1px]" style={{ background: A }}>{term} 상담하기 <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-[3px]">→</span></a>
     </div>
   );
 }
@@ -163,11 +180,11 @@ function Book() {
   );
 }
 
-function PainCard() {
+function PainCard({ pains }: { pains: React.ReactNode[] }) {
   const [ref, on] = useInView<HTMLDivElement>(0.5);
   return (
     <div ref={ref}><Card className="mt-10 mx-auto w-[88%] px-[18px] md:px-[24px] py-[6px]">
-      {PAINS.map((p, i) => (
+      {pains.map((p, i) => (
         <div key={i} className="flex gap-[14px] items-start py-[14px] border-t border-white/40 first:border-0 text-[15.5px] md:text-[19.5px] leading-[1.55] text-white/90 break-keep">
           <span className="mt-[5px] w-[14px] h-[14px] md:w-[16px] md:h-[16px] border border-white/80 shrink-0 flex items-center justify-center transition-colors duration-300" style={{ transitionDelay: `${300 + i * 350}ms`, background: on ? A : "transparent", borderColor: on ? A : undefined }} aria-hidden>
             <svg viewBox="0 0 12 12" className="w-[10px] h-[10px]"><path d="M2 6.5 5 9.5 10 3" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="14" strokeDashoffset={on ? 0 : 14} style={{ transition: "stroke-dashoffset .35s ease-out", transitionDelay: `${400 + i * 350}ms` }} /></svg>
@@ -179,8 +196,12 @@ function PainCard() {
   );
 }
 
-export default function DbClient() {
+export default function DbClient({ variant = "base" }: { variant?: Variant }) {
   const router = useRouter();
+  const C = COPY[variant], startup = variant === "startup";
+  const pains = startup ? PAINS_STARTUP : PAINS, steps = startup ? STEPS_STARTUP : STEPS;
+  // 창업 판에서는 가맹 프랜차이즈 사례를 맨 앞에 둔다
+  const perf = startup ? [...PERF.filter((p) => p.c.includes("가맹")), ...PERF.filter((p) => !p.c.includes("가맹"))] : PERF;
   const [f, setF] = useState({ company: "", name: "", phone: "", email: "", site: "", budget: "", agree: false });
   const [submitting, setSubmitting] = useState(false); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { captureAttribution(); }, []);
@@ -189,7 +210,7 @@ export default function DbClient() {
     if (!f.company.trim() || !f.name.trim() || !f.phone.trim() || !f.email.trim()) { setErr("회사명, 성함, 전화번호, 이메일을 입력해 주세요."); return; }
     if (!f.agree) { setErr("개인정보 수집·이용에 동의해 주세요."); return; }
     setSubmitting(true);
-    const r = await submitInquiry({ form: "db", name: f.name, phone: f.phone, email: f.email, company: f.company, budget: f.budget, message: f.site ? `사이트: ${f.site}` : "" });
+    const r = await submitInquiry({ form: "db", name: f.name, phone: f.phone, email: f.email, company: f.company, budget: f.budget, message: [startup ? "창업 특화 페이지" : "", f.site ? `사이트: ${f.site}` : ""].filter(Boolean).join(" / ") });
     setSubmitting(false);
     if (!r.ok) { setErr("전송에 실패했습니다. 잠시 후 다시 시도해 주세요."); return; }
     router.push("/thank-you");
@@ -203,10 +224,10 @@ export default function DbClient() {
 
         {/* 01 HERO — 로드 시 순차 페이드업 */}
         <div className="pt-[10px] pb-[6px] text-center">
-          <p className="text-[17px] md:text-[21px] font-light leading-[1.5] text-white/80 break-keep db-up" style={{ animationDelay: "0ms" }}>성과 내는 기업엔 공통점이 있습니다.</p>
-          <p className="mt-[2px] text-[20px] md:text-[25px] font-bold leading-[1.45] break-keep db-up" style={{ animationDelay: "120ms" }}><em>DB 마케팅</em>을 제대로 한다는 것</p>
+          <p className="text-[17px] md:text-[21px] font-light leading-[1.5] text-white/80 break-keep db-up" style={{ animationDelay: "0ms" }}>{C.hero1}</p>
+          <p className="mt-[2px] text-[20px] md:text-[25px] font-bold leading-[1.45] break-keep db-up" style={{ animationDelay: "120ms" }}><em>{C.term}</em>을 제대로 한다는 것</p>
           <h2 className="mt-8 text-[38px] md:text-[50px] font-extrabold leading-[1.15] tracking-[-0.04em] break-keep db-up" style={{ animationDelay: "260ms" }}>다음은<br />대표님 차례입니다.</h2>
-          <div className="mt-9 flex justify-center db-up" style={{ animationDelay: "420ms" }}><a href="#form" className="group inline-flex items-center gap-2 h-[50px] md:h-[56px] px-[26px] md:px-[30px] rounded-[10px] text-[18px] md:text-[20px] font-bold text-white transition-transform duration-200 hover:-translate-y-[1px] shadow-[0_10px_30px_rgba(67,150,248,0.35)]" style={{ background: A }}>DB 마케팅 상담하기 <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-[3px]">→</span></a></div>
+          <div className="mt-9 flex justify-center db-up" style={{ animationDelay: "420ms" }}><a href="#form" className="group inline-flex items-center gap-2 h-[50px] md:h-[56px] px-[26px] md:px-[30px] rounded-[10px] text-[18px] md:text-[20px] font-bold text-white transition-transform duration-200 hover:-translate-y-[1px] shadow-[0_10px_30px_rgba(67,150,248,0.35)]" style={{ background: A }}>{C.term} 상담하기 <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-[3px]">→</span></a></div>
         </div>
 
         <Connector />
@@ -226,14 +247,14 @@ export default function DbClient() {
 
         {/* 02 PAIN POINT */}
         <Reveal><Head size="sm">혹시 이런 고민 중이신가요?</Head></Reveal>
-        <PainCard />
+        <PainCard pains={pains} />
 
         <Connector />
 
         {/* 03 PERFORMANCE — 운영 전/후 막대 */}
         <Reveal><Head size="sm"><span className="font-light">우리는 이 고민을</span> 매출로 바꿉니다.</Head></Reveal>
         <div className="mt-10 grid grid-cols-2 gap-[12px]">
-          {PERF.map((p) => (
+          {perf.map((p) => (
             <div key={p.c} className="rounded-[12px] bg-[#0d0d0d] border border-white/[0.08] p-[12px] md:p-[14px]">
               <p className="text-[14px] md:text-[16px] font-semibold text-white/90 mb-1 break-keep leading-[1.3]">{p.c}</p>
               <p className="text-[12.5px] md:text-[15px] text-white/50 mb-3">{p.cpl} · {p.rev}</p>
@@ -250,7 +271,7 @@ export default function DbClient() {
         <Connector />
 
         {/* 04 WHY */}
-        <Reveal><Light>DB 업종에 특화된 퍼포먼스 마케팅</Light>
+        <Reveal><Light>{C.why}</Light>
         <Head>픽셀페이지가 가장 잘합니다</Head></Reveal>
         <div className="mt-12 space-y-[44px]">
           {WHY.map((w, i) => (
@@ -286,7 +307,7 @@ export default function DbClient() {
         <div className="mt-12 relative">
           <div className="absolute left-[5px] top-[10px] bottom-[14px] border-l-2 border-dotted" style={{ borderColor: A }} aria-hidden />
           <div className="space-y-[36px]">
-            {STEPS.map((s, i) => (
+            {steps.map((s, i) => (
               <Reveal key={s.t} className="relative pl-[24px]" delay={i * 120}>
                 <span className="absolute left-0 top-[5px] w-[12px] h-[12px] rounded-full" style={{ background: A }} aria-hidden />
                 <p className="text-[19px] md:text-[22.5px] font-extrabold leading-[1.3] break-keep"><span style={{ color: A }}>STEP. {i + 1}</span> <span className="ml-1">{s.t}</span></p>
@@ -349,10 +370,10 @@ export default function DbClient() {
 
         {/* 08 FORM — 탈리 폼 수치 그대로: 라벨 18/600, 입력 36px r8 bg white/5.5%, 버튼 36px r8 */}
         <div id="form" className="scroll-mt-6">
-          <Head size="sm">DB 마케팅,<br />이제 <em>제대로 된 팀</em>과 함께하세요.</Head>
-          <p className="mt-3 text-center text-[15.5px] md:text-[19px] text-white/60 leading-[1.6]">우리 회사의 DB 마케팅팀.<br />픽셀페이지가 함께합니다.</p>
+          <Head size="sm">{C.term},<br />이제 <em>제대로 된 팀</em>과 함께하세요.</Head>
+          <p className="mt-3 text-center text-[15.5px] md:text-[19px] text-white/60 leading-[1.6]">{C.team}<br />픽셀페이지가 함께합니다.</p>
           <form onSubmit={onSubmit} className="mt-14">
-            <p className="text-[30px] font-semibold leading-[1.25] mb-[30px]">📝DB 마케팅 상담하기</p>
+            <p className="text-[30px] font-semibold leading-[1.25] mb-[30px]">📝{C.term} 상담하기</p>
             {[["company", "회사명", "text", true], ["name", "성함/직함", "text", true], ["phone", "전화번호", "tel", true], ["email", "이메일", "email", true], ["site", "사이트 주소", "url", false]].map(([k, label, type, req]) => (
               <label key={String(k)} className="block mb-[36px]">
                 <span className="block text-[22.5px] font-semibold leading-[1.25] pb-[5px]">{label as string}{req ? <span className="ml-[6px] text-[17.5px] font-black align-middle">*</span> : null}</span>
@@ -376,13 +397,13 @@ export default function DbClient() {
               </button>
             </div>
             {err && <p className="mb-4 text-[16px] text-red-300">{err}</p>}
-            <div className="flex justify-center"><button type="submit" disabled={submitting} className="inline-flex items-center gap-2 h-[36px] px-[14px] rounded-[8px] text-[19px] font-semibold text-white disabled:opacity-60" style={{ background: A }}>{submitting ? "전송 중…" : "DB 마케팅 상담하기"} <span aria-hidden>→</span></button></div>
+            <div className="flex justify-center"><button type="submit" disabled={submitting} className="inline-flex items-center gap-2 h-[36px] px-[14px] rounded-[8px] text-[19px] font-semibold text-white disabled:opacity-60" style={{ background: A }}>{submitting ? "전송 중…" : `${C.term} 상담하기`} <span aria-hidden>→</span></button></div>
           </form>
         </div>
 
         <p className="mt-[110px] text-[12.5px] text-white/30 text-center leading-[1.8]">픽셀페이지 · 대표 박희규 · 사업자등록번호 477-11-01530<br />contact@pixelpage.co.kr</p>
       </div>
-      <FloatingCta />
+      <FloatingCta term={C.term} />
     </div>
   );
 }
