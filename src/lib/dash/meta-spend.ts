@@ -14,11 +14,15 @@ const kstDate = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(
 /** since(YYYY-MM-DD)부터 오늘까지의 일별 광고비. 연결된 계정이나 토큰이 없으면 null. */
 export async function metaSpend(projectId: string, since: string): Promise<AdSpend[] | null> {
   if (!process.env.META_ACCESS_TOKEN) return null;
-  const { data } = await createAdminClient().from("project_integrations").select("meta_ad_account_id,meta_goal").eq("project_id", projectId).maybeSingle();
+  const { data } = await createAdminClient().from("project_integrations").select("meta_ad_account_id,meta_goal,track_from").eq("project_id", projectId).maybeSingle();
   const acct = data?.meta_ad_account_id as string | null | undefined;
   if (!acct) return null;
   const purchase = data?.meta_goal === "purchase"; // 판매 캠페인은 구매 수를 결과로 센다
   // Meta 는 37개월보다 오래된 날짜를 받지 않는다
-  const floor = kstDate(Date.now() - 36 * 30 * 86400_000), from = since < floor ? floor : since, until = kstDate(Date.now());
+  const floor = kstDate(Date.now() - 36 * 30 * 86400_000), until = kstDate(Date.now());
+  // 추적 시작일 이전(이전 대행사 집행분)은 읽지 않는다
+  const start = (data?.track_from as string | null | undefined) ?? "";
+  const from = [since, floor, start].sort().pop()!;
+  if (from > until) return [];
   return cachedDaily(acct, from, until).then((days) => days.map((d) => ({ id: `meta-${acct}-${d.date}`, project_id: projectId, date: d.date, creative_id: "", source: "meta", impressions: d.impressions, clicks: d.clicks, cost: d.spend, platform_leads: purchase ? d.purchases : d.leads })));
 }

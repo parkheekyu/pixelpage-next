@@ -36,7 +36,9 @@ export async function getMetaSnapshot(supabase: DashClient, projectId: string, a
       if (!stale || staleOk) return { snapshot: data.data as MetaAccountSnapshot, cached_at: data.fetched_at, fresh: false, stale };
     }
   }
-  const snapshot = await fetchMetaSnapshot(adAccountId, preset);
+  // 추적 시작일이 있으면 그 전 데이터(이전 대행사 집행분)는 읽지 않는다
+  const { data: integ } = await supabase.from("project_integrations").select("track_from").eq("project_id", projectId).maybeSingle();
+  const snapshot = await fetchMetaSnapshot(adAccountId, preset, (integ?.track_from as string | null | undefined) ?? null);
   await supabase.from("meta_snapshots").upsert({ project_id: projectId, date_preset: preset, fetched_at: new Date().toISOString(), data: snapshot }, { onConflict: "project_id,date_preset" });
   return { snapshot, cached_at: new Date().toISOString(), fresh: true, stale: false };
 }

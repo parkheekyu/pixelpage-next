@@ -122,17 +122,29 @@ export async function fetchMetaDailySpend(adAccountId: string, since: string, un
   return rows.map((r) => { const i = toInsight(r)!; return { date: r.date_start, spend: i.spend, impressions: i.impressions, clicks: i.clicks, leads: i.leads, purchases: i.purchases }; });
 }
 
-/** 계정 전체 스냅샷 (기간 프리셋: last_7d | last_14d | last_30d | last_90d | maximum) */
-export async function fetchMetaSnapshot(adAccountId: string, datePreset = "last_30d"): Promise<MetaAccountSnapshot> {
+/** 프리셋 기간이 추적 시작일(trackFrom, YYYY-MM-DD)보다 앞에서 시작하면 시작일부터로 자른 조회 조건을 돌려준다. 이전 대행사 집행분을 빼기 위한 것 */
+export function insightWindow(datePreset: string, trackFrom?: string | null): { date_preset: string } | { time_range: string } {
+  if (!trackFrom) return { date_preset: datePreset };
+  const ymd = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+  const days = Number(datePreset.match(/^last_(\d+)d$/)?.[1] ?? 0);
+  // last_Nd 는 어제까지 N일, maximum 은 오늘까지
+  const until = days ? ymd(Date.now() - 86400_000) : ymd(Date.now());
+  if (days && ymd(Date.now() - days * 86400_000) >= trackFrom) return { date_preset: datePreset };
+  return { time_range: JSON.stringify({ since: trackFrom, until: until < trackFrom ? trackFrom : until }) };
+}
+
+/** 계정 전체 스냅샷 (기간 프리셋: last_7d | last_14d | last_30d | last_90d | maximum). trackFrom 이 있으면 그날 이후만 */
+export async function fetchMetaSnapshot(adAccountId: string, datePreset = "last_30d", trackFrom?: string | null): Promise<MetaAccountSnapshot> {
   const acct = adAccountId.startsWith("act_") ? adAccountId : `act_${adAccountId}`;
+  const win = insightWindow(datePreset, trackFrom);
   const [account, campaigns, adsets, ads, insC, insS, insA] = await Promise.all([
     gget<{ id: string; name?: string; currency?: string }>(acct, { fields: "id,name,currency" }),
     gall<{ id: string; name: string; status: string; effective_status?: string; objective?: string; daily_budget?: string; lifetime_budget?: string }>(`${acct}/campaigns`, { fields: "id,name,status,effective_status,objective,daily_budget,lifetime_budget", filtering: LIVE_FILTER }),
     gall<{ id: string; name: string; status: string; campaign_id: string; daily_budget?: string; lifetime_budget?: string; optimization_goal?: string; targeting?: { age_min?: number; age_max?: number; genders?: number[]; geo_locations?: { countries?: string[]; cities?: { name: string }[] }; flexible_spec?: { interests?: { name: string }[] }[]; custom_audiences?: { name: string }[] } }>(`${acct}/adsets`, { fields: "id,name,status,campaign_id,daily_budget,lifetime_budget,optimization_goal,targeting", filtering: LIVE_FILTER }),
     gall<{ id: string; name: string; status: string; adset_id: string; campaign_id: string; creative?: RawCreative }>(`${acct}/ads`, { fields: "id,name,status,adset_id,campaign_id,creative{id,name,title,body,image_url,thumbnail_url,video_id,call_to_action_type,object_story_spec,asset_feed_spec}", filtering: LIVE_FILTER, limit: "25" }),
-    gall<RawInsight>(`${acct}/insights`, { level: "campaign", date_preset: datePreset, fields: `campaign_id,${INSIGHT_FIELDS}`, filtering: SPEND_FILTER }),
-    gall<RawInsight>(`${acct}/insights`, { level: "adset", date_preset: datePreset, fields: `adset_id,${INSIGHT_FIELDS}`, filtering: SPEND_FILTER }),
-    gall<RawInsight>(`${acct}/insights`, { level: "ad", date_preset: datePreset, fields: `ad_id,${INSIGHT_FIELDS}`, filtering: SPEND_FILTER, limit: "25" }),
+    gall<RawInsight>(`${acct}/insights`, { level: "campaign", ...win, fields: `campaign_id,${INSIGHT_FIELDS}`, filtering: SPEND_FILTER }),
+    gall<RawInsight>(`${acct}/insights`, { level: "adset", ...win, fields: `adset_id,${INSIGHT_FIELDS}`, filtering: SPEND_FILTER }),
+    gall<RawInsight>(`${acct}/insights`, { level: "ad", ...win, fields: `ad_id,${INSIGHT_FIELDS}`, filtering: SPEND_FILTER, limit: "25" }),
   ]);
   const byC = new Map(insC.map((r) => [r.campaign_id!, toInsight(r)])), byS = new Map(insS.map((r) => [r.adset_id!, toInsight(r)])), byA = new Map(insA.map((r) => [r.ad_id!, toInsight(r)]));
   const adList: MetaAd[] = ads.map((a) => ({ id: a.id, name: a.name, status: a.status, adset_id: a.adset_id, campaign_id: a.campaign_id, creative: toCreative(a.creative), insight: byA.get(a.id) ?? null }));

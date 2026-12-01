@@ -80,12 +80,18 @@ async function metaBlocks(i) {
   const acct = i.meta_ad_account_id.startsWith("act_") ? i.meta_ad_account_id : `act_${i.meta_ad_account_id}`;
   const camps = (await graph(`${acct}/campaigns`, { fields: "name", effective_status: ["ACTIVE"], limit: 100 })).data ?? [];
   const blocks = [];
+  // 추적 시작일(track_from)이 최근 7일 안에 있으면 그날부터만 센다 (이전 대행사 집행분 제외)
+  const ymd = (ms) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+  const yday = ymd(Date.now() - 86400_000), from = i.track_from ?? "";
+  const cut = from > ymd(Date.now() - 7 * 86400_000), yOk = from <= yday;
+  const week = cut ? { time_range: { since: from, until: yday < from ? from : yday } } : { date_preset: "last_7d" };
+  const weekLabel = cut ? `${Number(from.slice(5, 7))}/${Number(from.slice(8, 10))}부터 (운영 시작 이후)` : "최근 7일";
   for (const c of camps) {
     const F = "spend,impressions,clicks,actions";
-    const [y, w] = await Promise.all([graph(`${c.id}/insights`, { fields: F, date_preset: "yesterday" }), graph(`${c.id}/insights`, { fields: F, date_preset: "last_7d" })]);
+    const [y, w] = await Promise.all([yOk ? graph(`${c.id}/insights`, { fields: F, date_preset: "yesterday" }) : { data: [] }, graph(`${c.id}/insights`, { fields: F, ...week })]);
     const d7 = w.data?.[0];
     if (!Number(d7?.spend ?? 0)) continue; // 최근 7일 소진이 없는 캠페인은 말하지 않는다
-    blocks.push([c.name, "어제", ...lines(y.data?.[0], i.meta_goal), "최근 7일", ...lines(d7, i.meta_goal)].join("\n"));
+    blocks.push([c.name, "어제", ...lines(y.data?.[0], i.meta_goal), weekLabel, ...lines(d7, i.meta_goal)].join("\n"));
   }
   return blocks;
 }
@@ -100,7 +106,7 @@ async function googleBlocks(i) {
 }
 
 const { data: projects } = await db.from("projects").select("id,name").eq("active", true).order("name");
-const { data: integs } = await db.from("project_integrations").select("project_id,meta_ad_account_id,meta_goal,google_ads_customer_id,google_ads_campaign_filter,slack_channel_id");
+const { data: integs } = await db.from("project_integrations").select("project_id,meta_ad_account_id,meta_goal,track_from,google_ads_customer_id,google_ads_campaign_filter,slack_channel_id");
 const kst = new Date(Date.now() + 9 * 3600_000);
 const day = `${kst.getUTCMonth() + 1}/${kst.getUTCDate()}`;
 let sent = 0;

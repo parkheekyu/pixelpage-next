@@ -36,7 +36,10 @@ const md = (s) => `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
 
 // ---------- 메타 (읽기 전용) ----------
 const FIELDS = "campaign_id,campaign_name,ad_id,ad_name,spend,impressions,reach,frequency,inline_link_clicks,actions,action_values,video_thruplay_watched_actions,video_p100_watched_actions";
+/** 추적 시작일 이후로 기간을 자른다. 기간 전체가 그 전이면 null (이전 대행사 집행분 제외) */
+const clampRange = (range, from) => (!from || from <= range.since ? range : from > range.until ? null : { since: from, until: range.until });
 async function insights(acct, level, range) {
+  if (!range) return [];
   const out = []; let url = new URL(`https://graph.facebook.com/v21.0/act_${String(acct).replace(/^act_/, "")}/insights`);
   for (const [k, v] of Object.entries({ level, fields: FIELDS, time_range: JSON.stringify(range), limit: "200", filtering: JSON.stringify([{ field: "spend", operator: "GREATER_THAN", value: "0" }]), access_token: process.env.META_ACCESS_TOKEN })) url.searchParams.set(k, v);
   while (url) {
@@ -154,7 +157,7 @@ async function uploadPdf(token, channel, file, title, comment) {
 
 // ---------- 실행 ----------
 const { data: projects } = await db.from("projects").select("id,name,slug,landing_url,has_lead_sheet").eq("active", true).order("name");
-const { data: integs } = await db.from("project_integrations").select("project_id,meta_ad_account_id,meta_goal,slack_channel_id,ga4_property_id");
+const { data: integs } = await db.from("project_integrations").select("project_id,meta_ad_account_id,meta_goal,track_from,slack_channel_id,ga4_property_id");
 const { data: bots } = await db.from("slack_bots").select("employee_id,bot_token");
 const outDir = path.join(os.homedir(), "Desktop", "픽셀페이지-주간보고", WEEK.since); mkdirSync(outDir, { recursive: true });
 let done = 0;
@@ -165,7 +168,7 @@ for (const p of projects ?? []) {
   if (!integ.slack_channel_id && !DRY) { if (ONLY) console.log(`${p.name}: 슬랙 채널 미등록`); continue; }
   const goal = integ.meta_goal === "purchase" ? "purchase" : "lead";
   try {
-    const [campW, adW, campP] = await Promise.all([insights(integ.meta_ad_account_id, "campaign", WEEK), insights(integ.meta_ad_account_id, "ad", WEEK), insights(integ.meta_ad_account_id, "campaign", PREV)]);
+    const [campW, adW, campP] = await Promise.all([insights(integ.meta_ad_account_id, "campaign", clampRange(WEEK, integ.track_from)), insights(integ.meta_ad_account_id, "ad", clampRange(WEEK, integ.track_from)), insights(integ.meta_ad_account_id, "campaign", clampRange(PREV, integ.track_from))]);
     if (!campW.length) { console.log(`${p.name}: 지난주 소진 없음, 건너뜀`); continue; }
     const cur = metrics(total(campW), goal), prev = metrics(total(campP), goal);
     const campaigns = campW.sort((a, b) => b.spend - a.spend).slice(0, 10).map((c) => ({ name: c.campaign, m: metrics(c, goal) }));
