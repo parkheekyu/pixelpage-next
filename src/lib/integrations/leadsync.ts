@@ -14,7 +14,7 @@ export function leadToRow(l: Lead): Record<Col, string> {
 export interface ExternalRow { external_id: string; values: Record<string, string> }
 const ALIASES: Record<string, string[]> = {
   "리드ID": ["리드id", "lead_id", "leadid"],
-  "등록일시": ["등록일시", "등록일", "등록날짜", "일시", "날짜", "신청일", "신청일시", "제출일", "제출일시", "접수일", "접수일시", "timestamp", "date", "created", "created_at", "타임스탬프", "결제일시(KST)"],
+  "등록일시": ["등록일시", "등록일", "등록날짜", "일시", "날짜", "신청일", "신청일시", "신청일자", "등록일자", "접수일자", "제출일자", "제출일", "제출일시", "접수일", "접수일시", "timestamp", "date", "created", "created_at", "타임스탬프", "결제일시(KST)"],
   "이름": ["이름", "성함", "성명", "고객명", "신청자", "name", "이름(성함)", "실명"],
   "연락처": ["연락처", "전화번호", "전화", "휴대폰", "휴대폰번호", "핸드폰", "핸드폰번호", "폰번호", "phone", "mobile", "tel", "번호"],
   "이메일": ["이메일", "메일", "email", "e-mail", "이메일주소"],
