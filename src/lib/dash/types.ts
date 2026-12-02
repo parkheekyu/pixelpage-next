@@ -43,6 +43,8 @@ export interface Project {
   funnel_end?: FunnelEnd | null;
   /** 개요 퍼널을 GA4 행동 단계로 짜는 브랜드(온라인 판매형). 있으면 기본 퍼널 대신 이 단계를 순서대로 센다. */
   funnel_ga4?: Ga4FunnelStep[] | null;
+  /** 리드 다음 단계를 리드 시트의 열 값으로 세는 브랜드별 퍼널 (예: 연락 → 내방예약 → 내방성사 → 계약) */
+  funnel_sheet?: SheetFunnelStep[] | null;
   /** 개요 상단에 보여 줄 지표(최대 5개). 비어 있으면 기본 구성. */
   overview_kpis?: string[] | null;
 }
@@ -51,6 +53,8 @@ export interface Project {
 export const OVERVIEW_KPI_MAX = 5;
 
 /** GA4 퍼널 한 단계: 이벤트 이름과, 필요하면 이벤트 매개변수(page_location 등)에 들어 있어야 하는 글자 */
+/** when 중 하나라도 맞으면 그 단계에 도달한 것으로 센다. in = 열 값이 이 중 하나, filled = 열에 값이 있음 */
+export interface SheetFunnelStep { name: string; when: { col: string; in?: string[]; filled?: boolean }[]; note?: string }
 export interface Ga4FunnelStep { name: string; event: string; param?: string; value?: string; note?: string }
 
 /** 개요 퍼널의 마지막 단계 (브랜드별 설정) */

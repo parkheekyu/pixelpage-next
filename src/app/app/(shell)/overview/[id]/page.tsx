@@ -6,6 +6,7 @@ import { agg, fmtN, fmtW, type Agg } from "@/lib/dash/agg";
 import { FUNNEL_ENDS, OVERVIEW_KPI_MAX, type FunnelEnd, type Project } from "@/lib/dash/types";
 import { periodDataDays, periodSlices, REPORT_PERIODS, type ReportPeriod } from "@/lib/dash/report";
 import { projectGa4Funnel } from "@/lib/dash/ga4-funnel";
+import { sheetFunnelCounts } from "@/lib/dash/sheet-funnel";
 import KpiPicker from "@/components/dash/KpiPicker";
 import ProjectNav from "@/components/dash/ProjectNav";
 
@@ -81,7 +82,11 @@ async function Funnel({ project, period, isStaff }: { project: Project; period: 
     cmp ? projectGa4Funnel(project.id, kst(endMs - 2 * span), kst(endMs - span - 1), g4) : Promise.resolve(null),
   ]) : [null, null];
   const custom = g4 && gCur ? g4.map((s, i): Stage => ({ key: i === g4.length - 1 ? "conv" : `g${i}`, label: s.name, n: gCur[i] ?? 0, prev: gPrev?.[i] ?? 0, unit: "명", costLabel: `${s.name} 1명당`, cost: gCur[i] ? A.cost / gCur[i] : 0, note: s.note })) : null;
-  const st = custom ?? (cut >= 0 ? all.slice(0, cut + 1) : all);
+  // 리드 다음 단계를 시트 열 값으로 세는 브랜드 (예: 연락 → 내방예약 → 내방성사 → 계약)
+  const fs = !g4 && Array.isArray(project.funnel_sheet) && project.funnel_sheet.length ? project.funnel_sheet : null;
+  const sc = fs ? await sheetFunnelCounts(project.id, fs, [[endMs - span, endMs], [endMs - 2 * span, endMs - span]]) : null;
+  const sheetSt = fs && sc ? fs.map((s, i): Stage => ({ key: i === fs.length - 1 ? "conv" : `g${i}`, label: s.name, n: sc[0][i] ?? 0, prev: cmp ? sc[1][i] ?? 0 : 0, unit: "건", costLabel: `${s.name}당`, cost: sc[0][i] ? A.cost / sc[0][i] : 0, note: s.note })) : null;
+  const st = custom ?? (sheetSt ? [...all.slice(0, all.findIndex((s) => s.key === "leads") + 1), ...sheetSt] : cut >= 0 ? all.slice(0, cut + 1) : all);
   const top = Math.max(1, st[0]?.n ?? 1);
   const width = (n: number) => (n > 0 ? Math.max(6, (Math.log10(n + 1) / Math.log10(top + 1)) * 100) : 0);
   const steps = st.map((s, i) => {
@@ -114,6 +119,9 @@ async function Funnel({ project, period, isStaff }: { project: Project; period: 
     ...(custom ? [
       ...custom.map((s, i) => ({ key: `step:${i}`, label: s.label, value: `${fmtN(s.n)}명` })),
       { key: "f_rate", label: `${custom[custom.length - 1].label} 전환율 (${custom[0].label} 대비)`, value: rate(div(custom[custom.length - 1].n, custom[0].n)) },
+    ] : sheetSt ? [
+      ...sheetSt.map((s, i) => ({ key: `step:${i}`, label: s.label, value: `${fmtN(s.n)}건` })),
+      { key: "f_rate", label: `${sheetSt[sheetSt.length - 1].label} 전환율 (리드 대비)`, value: rate(div(sheetSt[sheetSt.length - 1].n, leadN)) },
     ] : []),
   ];
   const fallback = custom ? ["step:0", `step:${custom.length - 1}`, "f_rate", "revenue"] : ["cost", "leads", "cpl", "ctr", "cpm"];
@@ -154,7 +162,7 @@ async function Funnel({ project, period, isStaff }: { project: Project; period: 
                   </div>
                 ))}
               </div>
-              <div className="hint">막대 길이는 로그 눈금입니다(단계마다 규모 차이가 커서). "앞 단계 대비"는 바로 앞 단계에서 넘어온 비율이고, ▲▼는 바로 앞 같은 길이 기간과의 차이입니다. {visit ? "연락·내방·전환은 시트의 \"등록 여부\" 값으로 셉니다 (등록·예약금 = 전환, 미등록·등록유력·결제대기 = 내방, 상담예정·재연락·미전환·상담취소·노쇼 = 연락)." : "연락·상담·전환은 리드의 상태 값으로 셉니다."}</div>
+              <div className="hint">막대 길이는 로그 눈금입니다(단계마다 규모 차이가 커서). "앞 단계 대비"는 바로 앞 단계에서 넘어온 비율이고, ▲▼는 바로 앞 같은 길이 기간과의 차이입니다. {sheetSt ? `${sheetSt.map((s) => s.label).join("·")}은 리드 시트의 열 값으로 셉니다. 뒤 단계까지 간 리드는 앞 단계에도 포함합니다.` : visit ? "연락·내방·전환은 시트의 \"등록 여부\" 값으로 셉니다 (등록·예약금 = 전환, 미등록·등록유력·결제대기 = 내방, 상담예정·재연락·미전환·상담취소·노쇼 = 연락)." : "연락·상담·전환은 리드의 상태 값으로 셉니다."}</div>
             </>
           )}
         </div>
